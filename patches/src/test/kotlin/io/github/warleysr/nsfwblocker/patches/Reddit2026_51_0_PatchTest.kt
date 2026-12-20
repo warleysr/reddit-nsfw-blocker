@@ -2,6 +2,10 @@ package io.github.warleysr.nsfwblocker.patches
 
 import app.morphe.patcher.Patcher
 import app.morphe.patcher.PatcherConfig
+import app.morphe.patcher.patch.classDefBy
+import app.morphe.patcher.patch.patch
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.Test
@@ -9,6 +13,8 @@ import java.io.File
 import java.util.zip.ZipFile
 import kotlin.io.path.createTempDirectory
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
 
 class Reddit2026_51_0_PatchTest {
     @Test
@@ -41,9 +47,32 @@ class Reddit2026_51_0_PatchTest {
             override fun close() = Unit
         }
         logger.addHandler(handler)
+        val verifyPatch = patch(name = "VerifyShareActionStateRegisters") {
+            dependsOn(removeDownloadOptionPatch)
+            execute {
+                val stateHolder = classDefBy("Lcom/reddit/sharing/actions/d;")
+                listOf("b", "c").forEach { methodName ->
+                    val method = stateHolder.methods.first { it.name == methodName }
+                    val impl = requireNotNull(method.implementation)
+                    assertTrue(impl.registerCount >= 2, "$methodName must have >= 2 registers, got ${impl.registerCount}")
+                    val ins = impl.instructions.toList()
+                    assertTrue(ins[0].opcode == Opcode.NEW_INSTANCE)
+                    assertTrue(ins[1].opcode == Opcode.CONST_4)
+                    val newInstReg = (ins[0] as OneRegisterInstruction).registerA
+                    val constReg = (ins[1] as OneRegisterInstruction).registerA
+                    assertNotEquals(
+                        newInstReg,
+                        constReg,
+                        "$methodName must use distinct registers for new-instance (v$newInstReg) and const/4 (v$constReg)"
+                    )
+                    println("Verified $methodName: registerCount=${impl.registerCount}, newInst=v$newInstReg, const0=v$constReg")
+                }
+            }
+        }
+
         try {
             Patcher(PatcherConfig(baseApk, workspace)).use { patcher ->
-                patcher += setOf(blockNsfwContentPatch, removeDownloadOptionPatch)
+                patcher += setOf(blockNsfwContentPatch, removeDownloadOptionPatch, verifyPatch)
                 runBlocking {
                     patcher().collect { result ->
                         println("Patch result for ${result.patch.name}: exception=${result.exception}")
@@ -51,7 +80,8 @@ class Reddit2026_51_0_PatchTest {
                     }
                 }
                 // Compile patched DEX and resources to verify bytecode validity.
-                patcher.get()
+                val result = patcher.get()
+                assertFalse(result.dexFiles.isEmpty(), "Expected patched dex files")
             }
         } finally {
             logger.removeHandler(handler)

@@ -175,10 +175,10 @@ val removeDownloadOptionPatch = patch(
                     methodRef.getMutableMethod().addInstructions(
                         0,
                         """
-                            new-instance v0, $stateType
-                            const/4 p0, 0x0
-                            invoke-direct { v0, p0, p0, p0 }, $stateType-><init>(ZZZ)V
-                            return-object v0
+                            new-instance t0, $stateType
+                            const/4 t1, 0x0
+                            invoke-direct { t0, t1, t1, t1 }, $stateType-><init>(ZZZ)V
+                            return-object t0
                         """
                     )
                 }
