@@ -54,10 +54,13 @@ class Reddit2026_52_0_PatchTest {
                     it.name == "b" && it.returnType == "V" && it.parameterTypes.size == 7
                 }
                 val ins = requireNotNull(searchBarMethod.implementation).instructions.toList()
-                assertEquals(Opcode.MOVE_OBJECT_FROM16, ins[0].opcode)
-                assertEquals(Opcode.MOVE_OBJECT_FROM16, ins[1].opcode)
-                assertEquals(Opcode.INVOKE_STATIC, ins[2].opcode)
-                assertEquals(Opcode.RETURN_VOID, ins[3].opcode)
+                assertEquals(Opcode.INVOKE_STATIC, ins[0].opcode)
+                assertEquals(Opcode.MOVE_RESULT, ins[1].opcode)
+                assertEquals(Opcode.IF_EQZ, ins[2].opcode)
+                assertEquals(Opcode.MOVE_OBJECT_FROM16, ins[3].opcode)
+                assertEquals(Opcode.MOVE_OBJECT_FROM16, ins[4].opcode)
+                assertEquals(Opcode.INVOKE_STATIC, ins[5].opcode)
+                assertEquals(Opcode.RETURN_VOID, ins[6].opcode)
             }
         }
 

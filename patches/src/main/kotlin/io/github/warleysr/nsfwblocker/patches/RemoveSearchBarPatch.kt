@@ -24,6 +24,9 @@ import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import io.github.warleysr.nsfwblocker.patches.Constants.COMPATIBILITY_REDDIT
 import java.util.logging.Logger
 
+private const val EXTENSION_CLASS =
+    "Lio/github/warleysr/nsfwblocker/extension/RemoveSearchBarPatch;"
+
 /**
  * Revamped Home top app bar composable that renders the pill search bar
  * ("Find anything" / "Ask anything") tagged with "main_top_app_bar_search".
@@ -51,9 +54,12 @@ private object MainTopAppBarSearchButtonFingerprint : Fingerprint(
 @Suppress("unused")
 val removeSearchBarPatch = patch(
     name = "Remove search bar",
-    description = "Removes the search bar and search icon from the home and main feed top app bar."
+    description = "Removes the search bar and search icon from the home and main feed top app bar. " +
+            "This patch cannot be turned off in the app settings."
 ) {
     compatibleWith(COMPATIBILITY_REDDIT)
+
+    extendWith("extensions/nsfwblocker.mpe")
 
     execute {
         val logger = Logger.getLogger(this::class.java.name)
@@ -142,10 +148,15 @@ val removeSearchBarPatch = patch(
                         searchBarMethod.addInstructions(
                             0,
                             """
+                                invoke-static { }, $EXTENSION_CLASS->shouldHideSearchBar()Z
+                                move-result v0
+                                if-eqz v0, :show_search_bar
                                 move-object/from16 v0, p$firstReg
                                 move-object/from16 v1, p$secondReg
                                 invoke-static { v0, v1 }, $spacerMethod
                                 return-void
+                                :show_search_bar
+                                nop
                             """
                         )
                     }
